@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roue de la Fortune — MentalyTech Aného</title>
+<meta name="description" content="Tourne la roue MentalyTech : 100% gratuit, 50% de chance de gagner une réparation ou un service informatique à Aného, Togo.">
+
+<style>
+/* ===== 1. COULEURS (modifie-les ici) ===== */
+:root{
+  --vert:#00e676;
+  --noir:#0a0a0a;
+  --noir2:#141414;
+  --blanc:#ffffff;
+  --gris:#9a9f9c;
+}
+
+/* ===== 2. BASE ===== */
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  background:var(--noir) radial-gradient(circle at 50% 30%,rgba(0,230,118,.18),transparent 55%) no-repeat;
+  color:var(--blanc);
+  min-height:100vh;
+  overflow-x:hidden;
+  line-height:1.5;
+}
+.page{width:min(560px,100% - 32px);margin:auto;padding:22px 0 150px;text-align:center}
+
+/* ===== 3. TITRE ===== */
+h1{font-size:clamp(1.45rem,6.4vw,2.5rem);font-weight:800;line-height:1.15;margin-bottom:10px}
+h1 span{color:var(--vert)}
+.sous{display:inline-block;padding:7px 16px;border-radius:50px;border:1px solid rgba(0,230,118,.45);color:var(--vert);font-size:.92rem;font-weight:600;margin-bottom:16px}
+
+/* ===== 4. LA ROUE ===== */
+.roue-zone{position:relative;width:min(86vw,50vh,440px);min-width:250px;aspect-ratio:1;margin:14px auto 18px}
+.cadre{width:100%;height:100%;border-radius:50%;box-shadow:0 0 60px rgba(0,230,118,.35),0 12px 40px rgba(0,0,0,.6)}
+canvas{width:100%;height:100%;display:block;border-radius:50%;will-change:transform}
+/* Le pointeur (la flèche en haut) */
+.pointeur{
+  position:absolute;top:-16px;left:50%;translate:-50% 0;z-index:3;
+  width:0;height:0;border-left:15px solid transparent;border-right:15px solid transparent;
+  border-top:34px solid var(--blanc);
+  filter:drop-shadow(0 3px 4px rgba(0,0,0,.7));
+  transform-origin:50% 0;
+}
+/* Le rond au centre */
+.moyeu{
+  position:absolute;top:50%;left:50%;translate:-50% -50%;z-index:2;
+  width:20%;aspect-ratio:1;border-radius:50%;
+  background:var(--noir);border:4px solid var(--vert);color:var(--vert);
+  display:grid;place-items:center;font-weight:800;font-size:clamp(1rem,5vw,1.7rem);
+  box-shadow:0 0 18px rgba(0,230,118,.5);
+}
+
+/* ===== 5. BOUTONS ===== */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  padding:16px 34px;border-radius:50px;border:0;cursor:pointer;
+  background:var(--vert);color:var(--noir);font:inherit;font-weight:800;font-size:1.15rem;letter-spacing:.04em;
+  box-shadow:0 8px 28px rgba(0,230,118,.4);transition:transform .2s,box-shadow .2s;
+  text-decoration:none;
+}
+.btn:hover{transform:translateY(-3px)}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.btn-contour{background:transparent;color:var(--blanc);border:2px solid rgba(255,255,255,.3);box-shadow:none;font-size:1rem;font-weight:600;padding:12px 26px}
+#btnTourner{min-width:240px;font-size:1.3rem;padding:18px 40px}
+.regle{color:var(--gris);font-size:.85rem;margin-top:16px}
+.lien{display:inline-block;margin-top:14px;color:var(--vert);font-weight:600;font-size:.95rem}
+
+/* ===== 6. FENÊTRE DE RÉSULTAT ===== */
+.fond{
+  position:fixed;inset:0;z-index:50;display:none;place-items:center;padding:20px;
+  background:rgba(0,0,0,.82);backdrop-filter:blur(4px);
+}
+.fond.ouvert{display:grid}
+.carte{
+  width:min(440px,100%);background:var(--noir2);border:2px solid var(--vert);border-radius:26px;
+  padding:34px 24px 26px;box-shadow:0 0 60px rgba(0,230,118,.3);
+  animation:apparait .45s cubic-bezier(.2,1.4,.4,1);
+}
+@keyframes apparait{from{transform:scale(.6);opacity:0}}
+.carte h2{font-size:clamp(1.6rem,7vw,2.1rem);font-weight:800;line-height:1.2;margin-bottom:12px}
+.carte .lot{font-size:clamp(1.15rem,5vw,1.5rem);margin-bottom:24px}
+.carte .lot b{display:block;color:var(--vert);font-size:1.3em;margin-top:4px}
+.carte .btn{width:100%;margin-bottom:12px}
+.perdu h2{color:var(--blanc)}
+
+/* Confettis de victoire */
+.confetti{position:fixed;top:-16px;width:9px;height:14px;z-index:60;pointer-events:none;animation:chute linear forwards}
+@keyframes chute{to{transform:translateY(108vh) rotate(720deg)}}
+
+/* ===== 7. LE ROBOT ===== */
+#robot{
+  position:fixed;right:10px;bottom:10px;z-index:40;width:86px;border:0;background:none;cursor:pointer;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+}
+#robot svg{width:100%;display:block;animation:flotte 2.4s ease-in-out infinite}
+#robot.saute svg{animation:saut .6s ease-out}
+@keyframes flotte{50%{transform:translateY(-6px)}}
+@keyframes saut{40%{transform:translateY(-34px) rotate(-6deg)}}
+.oeil{transform-box:fill-box;transform-origin:center;animation:cligne 4s infinite}
+@keyframes cligne{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.bras{transform-box:fill-box;transform-origin:0 100%;animation:salut 1.4s ease-in-out infinite}
+@keyframes salut{50%{transform:rotate(-24deg)}}
+
+#bulle{
+  position:fixed;right:102px;bottom:34px;z-index:41;width:max-content;max-width:min(230px,calc(100vw - 128px));
+  background:var(--blanc);color:var(--noir);border-radius:18px;padding:12px 16px;
+  font-weight:600;font-size:.92rem;line-height:1.35;text-align:left;
+  box-shadow:0 8px 24px rgba(0,0,0,.5);pointer-events:none;
+  opacity:0;transform:translateX(8px);transition:opacity .35s,transform .35s;
+}
+#bulle::after{content:"";position:absolute;right:-9px;bottom:22px;border:10px solid transparent;border-left-color:var(--blanc);border-right:0}
+#bulle.visible{opacity:1;transform:none}
+
+@media (prefers-reduced-motion:reduce){
+  #robot svg,.oeil,.bras{animation:none}
+}
+</style>
+</head>
+<body>
+
+<main class="page">
+  <h1>🎡 TOURNE LA ROUE <span>MENTALYTECH</span></h1>
+  <p class="sous">100% Gratuit - 50% de chance de gagner</p>
+
+  <!-- La roue -->
+  <div class="roue-zone">
+    <div class="pointeur" id="pointeur"></div>
+    <div class="cadre"><canvas id="roue" width="1000" height="1000" aria-label="Roue de la fortune"></canvas></div>
+    <div class="moyeu">M</div>
+  </div>
+
+  <button class="btn" id="btnTourner">TOURNER</button>
+  <p class="regle" id="regle">1 tour par jour · Les lots se récupèrent sur WhatsApp</p>
+  <a class="lien" id="lienSite" href="mentalytech.html">Voir tous mes services →</a>
+</main>
+
+<!-- Fenêtre qui affiche le résultat -->
+<div class="fond" id="fond" role="dialog" aria-modal="true">
+  <div class="carte" id="carte" style="text-align:center">
+    <h2 id="resTitre"></h2>
+    <p class="lot" id="resTexte"></p>
+    <a class="btn" id="resWhatsapp" target="_blank" rel="noopener"></a>
+    <button class="btn btn-contour" id="resFermer">Fermer</button>
+  </div>
+</div>
+
+<!-- Le robot Robotech -->
+<div id="bulle" aria-live="polite"></div>
+<button id="robot" aria-label="Robotech, le robot de MentalyTech">
+  <svg viewBox="0 0 100 120" aria-hidden="true">
+    <!-- antenne -->
+    <line x1="50" y1="9" x2="50" y2="21" stroke="#0a0a0a" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="50" cy="7" r="5" fill="#00e676" stroke="#0a0a0a" stroke-width="2"/>
+    <!-- tête : écran d'ordinateur -->
+    <rect x="12" y="20" width="76" height="56" rx="13" fill="#f4f5f4" stroke="#0a0a0a" stroke-width="4"/>
+    <rect x="21" y="28" width="58" height="40" rx="8" fill="#0a0a0a"/>
+    <rect class="oeil" x="33" y="38" width="10" height="13" rx="3" fill="#00e676"/>
+    <rect class="oeil" x="57" y="38" width="10" height="13" rx="3" fill="#00e676"/>
+    <path d="M38 57 Q50 65 62 57" fill="none" stroke="#00e676" stroke-width="3.500" stroke-linecap="round"/>
+    <!-- corps -->
+    <rect x="30" y="78" width="40" height="26" rx="9" fill="#00e676" stroke="#0a0a0a" stroke-width="4"/>
+    <circle cx="50" cy="91" r="5" fill="#0a0a0a"/>
+    <!-- bras gauche -->
+    <line x1="31" y1="86" x2="17" y2="98" stroke="#0a0a0a" stroke-width="6" stroke-linecap="round"/>
+    <!-- bras droit qui salue -->
+    <line class="bras" x1="69" y1="86" x2="85" y2="72" stroke="#0a0a0a" stroke-width="6" stroke-linecap="round"/>
+    <!-- pieds -->
+    <rect x="35" y="104" width="13" height="10" rx="4" fill="#0a0a0a"/>
+    <rect x="52" y="104" width="13" height="10" rx="4" fill="#0a0a0a"/>
+  </svg>
+</button>
+
+<script>
+/* ============================================================
+   RÉGLAGES FACILES À MODIFIER
+   ============================================================ */
+const NUMERO_WHATSAPP = "22893080347";   // ton numéro, sans + ni espaces
+const LIEN_SITE       = "mentalytech.html"; // nom du fichier de ton site principal
+const UN_TOUR_PAR_JOUR = true;           // mets false pour pouvoir rejouer à volonté (pour tester)
+const CHANCE_DE_GAGNER = 0.5;            // 0.5 = 50%  (0.3 = 30%, 0.7 = 70%...)
+const DUREE_ROTATION   = 4000;           // durée du tour en millisecondes (4000 = 4 secondes)
+
+// Les 8 cases, dans l'ordre (en partant du haut, vers la droite).
+// gagne:true = case GAGNÉ (verte) / gagne:false = case PERDU (noire)
+// "label" = texte écrit sur la roue, "lot" = texte du cadeau gagné
+const CASES = [
+  { gagne:true,  label:"Diagnostic\nGratuit",         lot:"Diagnostic Gratuit" },
+  { gagne:false, label:"Dommage,\nréessaie demain" },
+  { gagne:true,  label:"Nettoyage\nPC -50%",          lot:"Nettoyage PC -50%" },
+  { gagne:false, label:"Pas cette\nfois" },
+  { gagne:true,  label:"Installation\nWindows Offerte", lot:"Installation Windows Offerte" },
+  { gagne:false, label:"Dommage,\nréessaie demain" },
+  { gagne:true,  label:"-30% sur\nRéparation",        lot:"-30% sur Réparation" },
+  { gagne:false, label:"Pas cette\nfois" }
+];
+
+// Les phrases du robot (elles changent toutes les 5 secondes)
+const PHRASES = [
+  "Salut ! Moi c'est Robotech 🤖",
+  "Tente ta chance ! Le mental ne changera pas !",
+  "Tourne la roue, tu peux gagner ta réparation !",
+  "Allez, 1 seul tour, 50% de chance de gagner !"
+];
+const PHRASE_CLIC = "Vas-y, clique sur TOURNER, je te porte chance !";
+
+/* ============================================================
+   OUTILS
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const canvas = $("roue"), btn = $("btnTourner"), pointeur = $("pointeur");
+const ANGLE_CASE = 360 / CASES.length;     // 45° par case
+$("lienSite").href = LIEN_SITE;
+
+// Vrai nombre aléatoire entre 0 et 1 (plus sûr que Math.random)
+function aleatoire(){
+  try { return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296; }
+  catch(e){ return Math.random(); }
+}
+
+// Mémoire du navigateur (pour limiter à 1 tour par jour)
+const CLE = "mentalytech_roue";
+function aujourdhui(){ return new Date().toLocaleDateString("fr-CA"); } // ex : 2026-12-03
+function lireMemoire(){
+  try { const m = JSON.parse(localStorage.getItem(CLE)); return (m && m.date === aujourdhui()) ? m : null; }
+  catch(e){ return null; }
+}
+function ecrireMemoire(res){
+  try { localStorage.setItem(CLE, JSON.stringify({ date:aujourdhui(), gagne:res.gagne, lot:res.lot || "" })); }
+  catch(e){}
+}
+
+/* ============================================================
+   1. DESSIN DE LA ROUE
+   ============================================================ */
+function dessinerRoue(){
+  const c = canvas.getContext("2d");
+  const part = Math.PI * 2 / CASES.length;
+  c.clearRect(0, 0, 1000, 1000);
+
+  // Anneau vert avec petites lampes
+  c.beginPath(); c.arc(500, 500, 496, 0, Math.PI * 2); c.fillStyle = "#00e676"; c.fill();
+  for (let i = 0; i < 24; i++){
+    const a = i / 24 * Math.PI * 2;
+    c.beginPath(); c.arc(500 + Math.cos(a) * 483, 500 + Math.sin(a) * 483, 7, 0, Math.PI * 2);
+    c.fillStyle = i % 2 ? "#ffffff" : "#0a0a0a"; c.fill();
+  }
+
+  CASES.forEach((cas, i) => {
+    const debut = -Math.PI / 2 + i * part;          // la case 0 commence tout en haut
+    // fond de la case
+    c.beginPath(); c.moveTo(500, 500); c.arc(500, 500, 466, debut, debut + part); c.closePath();
+    c.fillStyle = cas.gagne ? "#00e676" : (i % 4 === 1 ? "#1b1b1b" : "#2a2a2a");
+    c.fill();
+    c.lineWidth = 4; c.strokeStyle = "#0a0a0a"; c.stroke();
+
+    // texte (tourné le long de la case, réduit automatiquement s'il est trop long)
+    c.save();
+    c.translate(500, 500); c.rotate(debut + part / 2);
+    c.textAlign = "right"; c.textBaseline = "middle";
+    c.fillStyle = cas.gagne ? "#0a0a0a" : "#ffffff";
+    const lignes = cas.label.split("\n");
+    let taille = 40;
+    do { c.font = "800 " + taille + "px system-ui, Arial, sans-serif"; taille -= 2; }
+    while (taille > 20 && Math.max(...lignes.map(l => c.measureText(l).width)) > 320);
+    lignes.forEach((l, j) => c.fillText(l, 440, (j - (lignes.length - 1) / 2) * (taille + 12)));
+    c.restore();
+  });
+}
+dessinerRoue();
+
+/* ============================================================
+   2. TIRAGE DU RÉSULTAT : exactement CHANCE_DE_GAGNER (50%)
+   Le code décide d'abord GAGNÉ ou PERDU (pile ou face à 50%),
+   puis la roue s'arrête sur une case qui correspond.
+   ============================================================ */
+function tirerResultat(){
+  const gagne = aleatoire() < CHANCE_DE_GAGNER;
+  const possibles = [];
+  CASES.forEach((cas, i) => { if (cas.gagne === gagne) possibles.push(i); });
+  const index = possibles[Math.floor(aleatoire() * possibles.length)];
+  return { index, gagne, lot: CASES[index].lot || "" };
+}
+
+/* ============================================================
+   3. SON (petit "clic" à chaque case qui passe devant le pointeur)
+   ============================================================ */
+let audio = null;
+function initSon(){
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === "suspended") audio.resume();
+  } catch(e){ audio = null; }
+}
+function note(freq, debut, duree, volume, type){
+  if (!audio) return;
+  const t = audio.currentTime + debut, o = audio.createOscillator(), g = audio.createGain();
+  o.type = type || "sine"; o.frequency.value = freq;
+  g.gain.setValueAtTime(volume, t); g.gain.exponentialRampToValueAtTime(0.0001, t + duree);
+  o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + duree + .02);
+}
+function clic(){
+  if (!audio) return;
+  const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+  o.type = "square";
+  o.frequency.setValueAtTime(1000, t); o.frequency.exponentialRampToValueAtTime(320, t + .04);
+  g.gain.setValueAtTime(.09, t); g.gain.exponentialRampToValueAtTime(.0001, t + .05);
+  o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + .06);
+}
+
+/* ============================================================
+   4. LA ROTATION
+   ============================================================ */
+let rotation = 0, enCours = false;
+
+// Quelle case est sous le pointeur (en haut) pour un angle donné ?
+function caseSousPointeur(angle){
+  return Math.floor(((((-angle) % 360) + 360) % 360) / ANGLE_CASE);
+}
+
+function tourner(){
+  if (enCours) return;
+  if (UN_TOUR_PAR_JOUR && lireMemoire()) { afficherResultat(lireMemoire()); return; }
+
+  initSon();
+  const res = tirerResultat();
+  ecrireMemoire(res);                       // enregistré tout de suite (pas de recharge pour retenter)
+  enCours = true; btn.disabled = true;
+
+  // Angle où s'arrêter : un point au hasard dans la case choisie (jamais sur la ligne)
+  const centre = res.index * ANGLE_CASE + ANGLE_CASE / 2 + (aleatoire() - 0.5) * ANGLE_CASE * 0.6;
+  const reste  = ((((-centre - rotation) % 360) + 360) % 360);
+  const debut  = rotation, fin = rotation + 360 * 6 + reste;   // 6 tours complets + arrêt
+  const t0 = performance.now();
+  let derniere = caseSousPointeur(debut), dernierClic = 0;
+
+  function image(t){
+    const p = Math.min((t - t0) / DUREE_ROTATION, 1);
+    const ease = 1 - Math.pow(1 - p, 4);                      // démarre vite, ralentit à la fin
+    const angle = debut + (fin - debut) * ease;
+    canvas.style.transform = "rotate(" + angle + "deg)";
+
+    const c = caseSousPointeur(angle);
+    if (c !== derniere){
+      derniere = c;
+      if (t - dernierClic > 35){ clic(); dernierClic = t; }
+      try { pointeur.animate([{ transform:"rotate(-22deg)" }, { transform:"rotate(0)" }], { duration:110 }); } catch(e){}
+    }
+    if (p < 1) requestAnimationFrame(image);
+    else { rotation = fin; enCours = false; terminer(res); }
+  }
+  requestAnimationFrame(image);
+}
+
+/* ============================================================
+   5. RÉSULTAT
+   ============================================================ */
+function terminer(res){
+  if (res.gagne){
+    note(523, 0, .25, .15, "triangle"); note(659, .15, .25, .15, "triangle"); note(784, .3, .45, .15, "triangle");
+    confettis();
+  } else {
+    note(300, 0, .3, .12, "triangle"); note(220, .2, .5, .12, "triangle");
+  }
+  afficherResultat(res);
+  majBouton();
+}
+
+function lienWhatsApp(message){
+  return "https://wa.me/" + NUMERO_WHATSAPP + "?text=" + encodeURIComponent(message);
+}
+
+function afficherResultat(res){
+  const carte = $("carte"), wa = $("resWhatsapp");
+  if (res.gagne){
+    carte.classList.remove("perdu");
+    $("resTitre").textContent = "FÉLICITATIONS 🎉";
+    $("resTexte").innerHTML = "Tu as gagné :<b></b>";
+    $("resTexte").querySelector("b").textContent = res.lot;
+    wa.textContent = "Récupérer mon cadeau sur WhatsApp";
+    wa.href = lienWhatsApp("Bonjour MentalyTech, j'ai gagné à la roue : " + res.lot + " Je veux récupérer mon cadeau");
+  } else {
+    carte.classList.add("perdu");
+    $("resTitre").textContent = "Dommage !";
+    $("resTexte").textContent = "Reviens demain pour retenter";
+    wa.textContent = "Demander un Diagnostic Gratuit sur WhatsApp";
+    wa.href = lienWhatsApp("Bonjour MentalyTech, je voudrais demander un diagnostic gratuit");
+  }
+  $("fond").classList.add("ouvert");
+}
+function fermer(){ $("fond").classList.remove("ouvert"); }
+$("resFermer").addEventListener("click", fermer);
+$("fond").addEventListener("click", e => { if (e.target === $("fond")) fermer(); });
+
+function confettis(){
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const couleurs = ["#00e676", "#ffffff", "#69f0ae"];
+  for (let i = 0; i < 55; i++){
+    const s = document.createElement("i");
+    s.className = "confetti";
+    s.style.left = Math.random() * 100 + "vw";
+    s.style.background = couleurs[i % 3];
+    s.style.animationDuration = (2 + Math.random() * 2) + "s";
+    s.style.animationDelay = (Math.random() * .6) + "s";
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 5000);
+  }
+}
+
+// Le bouton change si le visiteur a déjà joué aujourd'hui
+function majBouton(){
+  if (UN_TOUR_PAR_JOUR && lireMemoire()){
+    btn.disabled = false;
+    btn.textContent = "VOIR MON RÉSULTAT";
+    $("regle").textContent = "Tu as déjà joué aujourd'hui. Reviens demain pour retenter !";
+  }
+}
+btn.addEventListener("click", tourner);
+majBouton();
+
+/* ============================================================
+   6. LE ROBOT QUI PARLE
+   ============================================================ */
+const robot = $("robot"), bulle = $("bulle");
+let numero = 0, minuteur = null;
+
+function dire(texte){
+  bulle.classList.remove("visible");
+  setTimeout(() => { bulle.textContent = texte; bulle.classList.add("visible"); }, 200);
+}
+function phraseSuivante(){
+  dire(PHRASES[numero % PHRASES.length]);
+  numero++;
+}
+function demarrerCycle(){                 // une nouvelle phrase toutes les 5 secondes
+  clearInterval(minuteur);
+  minuteur = setInterval(phraseSuivante, 5000);
+}
+robot.addEventListener("click", function(){
+  dire(PHRASE_CLIC);
+  robot.classList.add("saute");
+  setTimeout(() => robot.classList.remove("saute"), 650);
+  demarrerCycle();                        // la phrase du clic reste 5 secondes, puis ça reprend
+});
+phraseSuivante();
+demarrerCycle();
+</script>
+</body>
+</html>
